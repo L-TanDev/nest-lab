@@ -1,22 +1,34 @@
-import { Module } from '@nestjs/common';
-import { createObserveModule } from '@nestjs/observe';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { Controller, Get, Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ApiKeyGuard } from './common/guards/api-key.guard.js';
+import { DatabaseModule } from './database/database.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
+@Controller()
+class RootController {
+  @Get()
+  root() {
+    return {
+      status: 'ok',
+      service: 'nest-lab',
+      endpoints: ['/tasks'],
+    };
+  }
+}
 
 @Module({
   imports: [
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'nest-lab',
-    }),
+    ConfigModule.forRoot({ isGlobal: true }),
+    DatabaseModule,
+    TasksModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [RootController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ApiKeyGuard,
+    },
+  ],
 })
 export class AppModule {}
