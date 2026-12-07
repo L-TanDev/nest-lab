@@ -76,7 +76,7 @@ describe('Tasks API (e2e)', () => {
 
     expect(res.body.success).toBe(false);
     expect(res.body.statusCode).toBe(400);
-    expect(res.body.message).toContain('title không được để trống');
+    expect(res.body.message).toContain('title should not be empty');
   });
 
   it('PATCH /tasks/:id với id không phải số trả về 400', async () => {

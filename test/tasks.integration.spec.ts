@@ -90,4 +90,33 @@ describe('Tasks API (PostgreSQL integration)', () => {
       .set(headers)
       .expect(404);
   });
+
+  it('xử lý an toàn khi nhận 2 request PATCH /tasks/:id đồng thời trên DB thật', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/tasks')
+      .set(headers)
+      .send({ title: `${PREFIX} Concurrency toggle` })
+      .expect(201);
+
+    const taskId: number = createRes.body.task.id;
+    createdIds.push(taskId);
+
+    const [resA, resB] = await Promise.all([
+      request(app.getHttpServer()).patch(`/tasks/${taskId}`).set(headers).expect(200),
+      request(app.getHttpServer()).patch(`/tasks/${taskId}`).set(headers).expect(200),
+    ]);
+
+    const states = [resA.body.task.completed, resB.body.task.completed].sort();
+    expect(states).toEqual([false, true]);
+
+    const logsRes = await request(app.getHttpServer())
+      .get(`/tasks/${taskId}/logs`)
+      .set(headers)
+      .expect(200);
+
+    const actions = logsRes.body.logs.map((item: { action: string }) => item.action);
+    expect(actions).toHaveLength(3);
+    expect(actions[0]).toBe('CREATED');
+    expect(actions.slice(1).sort()).toEqual(['COMPLETED', 'REOPENED']);
+  });
 });

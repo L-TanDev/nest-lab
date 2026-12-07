@@ -1,10 +1,18 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+} from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { Public } from './common/decorators/public.decorator.js';
 import { ApiKeyGuard } from './common/guards/api-key.guard.js';
+import { RateLimitMiddleware } from './common/middleware/rate-limit.middleware.js';
 import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
+import { HealthModule } from './health/health.module.js';
 import { LogsModule } from './logs/logs.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 
@@ -16,7 +24,7 @@ class RootController {
     return {
       status: 'ok',
       service: 'nest-lab',
-      endpoints: ['/tasks'],
+      endpoints: ['/health', '/docs', '/tasks'],
     };
   }
 }
@@ -28,6 +36,7 @@ class RootController {
       validate: validateEnv,
     }),
     DatabaseModule,
+    HealthModule,
     LogsModule,
     TasksModule,
   ],
@@ -39,4 +48,8 @@ class RootController {
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RateLimitMiddleware).forRoutes('*');
+  }
+}

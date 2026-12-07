@@ -26,7 +26,7 @@ describe('AppController (e2e)', () => {
     expect(res.body).toEqual({
       status: 'ok',
       service: 'nest-lab',
-      endpoints: ['/tasks'],
+      endpoints: ['/health', '/docs', '/tasks'],
     });
   });
 });
