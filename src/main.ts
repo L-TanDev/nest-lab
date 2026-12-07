@@ -8,6 +8,22 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
+
+  const rawCorsOrigin = configService.get<string>('CORS_ORIGIN')?.trim();
+  const allowedOrigins = rawCorsOrigin
+    ? rawCorsOrigin
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : [];
+
+  app.enableCors({
+    origin: allowedOrigins.length > 0 ? allowedOrigins : false,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+    credentials: true,
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -33,7 +49,6 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
-  const configService = app.get(ConfigService);
   const port = Number(configService.get<string>('PORT', '3001'));
 
   await app.listen(port);

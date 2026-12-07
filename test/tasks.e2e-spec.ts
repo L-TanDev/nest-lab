@@ -1,10 +1,15 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
+import request, { type Test as SupertestRequest } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { AllExceptionsFilter } from '../src/common/filters/http-exception.filter.js';
 import { PG_POOL } from '../src/database/database.module.js';
+
+function withAuth(req: SupertestRequest): SupertestRequest {
+  const apiKey = process.env.API_KEY;
+  return apiKey ? req.set('x-api-key', apiKey) : req;
+}
 
 describe('Tasks API (e2e)', () => {
   let app: INestApplication;
@@ -57,7 +62,7 @@ describe('Tasks API (e2e)', () => {
         ],
       });
 
-    const res = await request(app.getHttpServer()).get('/tasks').expect(200);
+    const res = await withAuth(request(app.getHttpServer()).get('/tasks')).expect(200);
 
     expect(res.body.tasks).toHaveLength(1);
     expect(res.body.pagination).toEqual({
@@ -69,8 +74,7 @@ describe('Tasks API (e2e)', () => {
   });
 
   it('POST /tasks với title rỗng trả về 400 qua ValidationPipe & AllExceptionsFilter', async () => {
-    const res = await request(app.getHttpServer())
-      .post('/tasks')
+    const res = await withAuth(request(app.getHttpServer()).post('/tasks'))
       .send({ title: '   ' })
       .expect(400);
 
@@ -80,9 +84,9 @@ describe('Tasks API (e2e)', () => {
   });
 
   it('PATCH /tasks/:id với id không phải số trả về 400', async () => {
-    const res = await request(app.getHttpServer())
-      .patch('/tasks/abc')
-      .expect(400);
+    const res = await withAuth(
+      request(app.getHttpServer()).patch('/tasks/abc'),
+    ).expect(400);
 
     expect(res.body.success).toBe(false);
     expect(res.body.statusCode).toBe(400);
