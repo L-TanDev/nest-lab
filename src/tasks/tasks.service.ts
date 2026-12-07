@@ -3,10 +3,14 @@ import { Pool } from 'pg';
 import { PG_POOL } from '../database/database.module.js';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
 import type { ListTasksQueryDto } from './dto/list-tasks-query.dto.js';
+import { LogsService } from '../logs/logs.service.js';
 
 @Injectable()
 export class TasksService {
-  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  constructor(
+    @Inject(PG_POOL) private readonly pool: Pool,
+    private readonly logsService: LogsService,
+  ) { }
 
   async findAll(query: ListTasksQueryDto) {
     const { page, limit, completed } = query;
@@ -49,6 +53,14 @@ export class TasksService {
     };
   }
 
+  async exists(id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      'SELECT 1 FROM tasks WHERE id = $1',
+      [id],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
   async create(dto: CreateTaskDto) {
     const client = await this.pool.connect();
     try {
@@ -59,10 +71,7 @@ export class TasksService {
       );
       const task = rows[0];
 
-      await client.query(
-        'INSERT INTO task_logs (task_id, action) VALUES ($1, $2)',
-        [task.id, 'CREATED'],
-      );
+      await this.logsService.record(task.id, 'CREATED', client);
       await client.query('COMMIT');
       return { task };
     } catch (err) {
@@ -88,9 +97,10 @@ export class TasksService {
       }
 
       const task = rows[0];
-      await client.query(
-        'INSERT INTO task_logs (task_id, action) VALUES ($1, $2)',
-        [task.id, task.completed ? 'COMPLETED' : 'REOPENED'],
+      await this.logsService.record(
+        task.id,
+        task.completed ? 'COMPLETED' : 'REOPENED',
+        client,
       );
       await client.query('COMMIT');
       return { task };

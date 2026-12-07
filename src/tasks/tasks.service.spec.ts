@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PG_POOL } from '../database/database.module.js';
+import { LogsService } from '../logs/logs.service.js';
 import { TasksService } from './tasks.service.js';
 
 describe('TasksService', () => {
@@ -13,6 +14,9 @@ describe('TasksService', () => {
   let mockPool: {
     query: ReturnType<typeof vi.fn>;
     connect: ReturnType<typeof vi.fn>;
+  };
+  let mockLogsService: {
+    record: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -26,20 +30,25 @@ describe('TasksService', () => {
       connect: vi.fn().mockResolvedValue(mockClient),
     };
 
+    mockLogsService = {
+      record: vi.fn().mockResolvedValue(undefined),
+    };
+
     const moduleRef = await Test.createTestingModule({
       providers: [
         TasksService,
         { provide: PG_POOL, useValue: mockPool },
+        { provide: LogsService, useValue: mockLogsService },
       ],
     }).compile();
 
     service = moduleRef.get(TasksService);
   });
 
-  it('tạo task thành công trong transaction và ghi log CREATED', async () => {
+  it('tạo task thành công trong transaction và gọi LogsService.record với CREATED', async () => {
     const fakeTask = {
       id: 1,
-      title: 'Viết unit test với Vitest',
+      title: 'Tách LogsService trong NestJS',
       completed: false,
       created_at: '2026-12-07T01:50:00.000Z',
     };
@@ -47,23 +56,18 @@ describe('TasksService', () => {
     mockClient.query
       .mockResolvedValueOnce({}) // BEGIN
       .mockResolvedValueOnce({ rows: [fakeTask] }) // INSERT INTO tasks
-      .mockResolvedValueOnce({}) // INSERT INTO task_logs
       .mockResolvedValueOnce({}); // COMMIT
 
-    const result = await service.create({ title: 'Viết unit test với Vitest' });
+    const result = await service.create({ title: 'Tách LogsService trong NestJS' });
 
     expect(result).toEqual({ task: fakeTask });
     expect(mockClient.query).toHaveBeenNthCalledWith(1, 'BEGIN');
-    expect(mockClient.query).toHaveBeenNthCalledWith(
-      3,
-      'INSERT INTO task_logs (task_id, action) VALUES ($1, $2)',
-      [1, 'CREATED'],
-    );
-    expect(mockClient.query).toHaveBeenNthCalledWith(4, 'COMMIT');
+    expect(mockLogsService.record).toHaveBeenCalledWith(1, 'CREATED', mockClient);
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     expect(mockClient.release).toHaveBeenCalledOnce();
   });
 
-  it('rollback và release client khi ghi task_logs thất bại', async () => {
+  it('rollback và release client khi ghi log thất bại', async () => {
     const fakeTask = {
       id: 2,
       title: 'Task lỗi log',
@@ -73,8 +77,8 @@ describe('TasksService', () => {
 
     mockClient.query
       .mockResolvedValueOnce({}) // BEGIN
-      .mockResolvedValueOnce({ rows: [fakeTask] }) // INSERT INTO tasks
-      .mockRejectedValueOnce(new Error('DB log error')); // INSERT INTO task_logs lỗi
+      .mockResolvedValueOnce({ rows: [fakeTask] }); // INSERT INTO tasks
+    mockLogsService.record.mockRejectedValueOnce(new Error('DB log error'));
 
     await expect(service.create({ title: 'Task lỗi log' })).rejects.toThrow('DB log error');
 
@@ -85,11 +89,12 @@ describe('TasksService', () => {
   it('ném NotFoundException khi toggle id không tồn tại', async () => {
     mockClient.query
       .mockResolvedValueOnce({}) // BEGIN
-      .mockResolvedValueOnce({ rows: [] }); // UPDATE không khớp dòng nào
+      .mockResolvedValueOnce({ rows: [] });
 
     await expect(service.toggle(999)).rejects.toBeInstanceOf(NotFoundException);
 
     expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockLogsService.record).not.toHaveBeenCalled();
     expect(mockClient.release).toHaveBeenCalledOnce();
   });
 
