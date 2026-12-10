@@ -15,6 +15,9 @@ import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LogsModule } from './logs/logs.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
+import { createObserveModule } from '@nestjs/observe';
+
+export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Controller()
 class RootController {
@@ -31,6 +34,11 @@ class RootController {
 
 @Module({
   imports: [
+    ObserveModule.forRoot({
+      appKey: process.env.OBSERVE_APP_KEY,
+      appSecret: process.env.OBSERVE_APP_SECRET,
+      serviceId: 'nest-lab',
+    }),
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
