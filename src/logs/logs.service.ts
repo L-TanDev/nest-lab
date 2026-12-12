@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Pool, type PoolClient } from 'pg';
 import { PG_POOL } from '../database/database.module.js';
 
-export type TaskLogAction = 'CREATED' | 'COMPLETED' | 'REOPENED';
+export type TaskLogAction = 'CREATED' | 'COMPLETED' | 'REOPENED' | 'UPDATED';
 
 type Queryable = Pick<Pool, 'query'> | Pick<PoolClient, 'query'>;
 

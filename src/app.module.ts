@@ -14,6 +14,7 @@ import { validateEnv } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { LogsModule } from './logs/logs.module.js';
+import { ProjectsModule } from './projects/projects.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { createObserveModule } from '@nestjs/observe';
 
@@ -27,7 +28,7 @@ class RootController {
     return {
       status: 'ok',
       service: 'nest-lab',
-      endpoints: ['/health', '/docs', '/tasks'],
+      endpoints: ['/health', '/docs', '/tasks', '/projects'],
     };
   }
 }
@@ -46,6 +47,7 @@ class RootController {
     DatabaseModule,
     HealthModule,
     LogsModule,
+    ProjectsModule,
     TasksModule,
   ],
   controllers: [RootController],

@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { CreateTaskDto } from './dto/create-task.dto.js';
+import { UpdateTaskDto } from './dto/update-task.dto.js';
 import { ListTasksQueryDto } from './dto/list-tasks-query.dto.js';
 import { LogsService } from '../logs/logs.service.js';
 import { TasksService } from './tasks.service.js';
@@ -25,6 +26,11 @@ export class TasksController {
   @Get()
   list(@Query() query: ListTasksQueryDto) {
     return this.tasksService.findAll(query);
+  }
+
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.tasksService.findById(id);
   }
 
   @Get(':id/logs')
@@ -43,8 +49,8 @@ export class TasksController {
   }
 
   @Patch(':id')
-  toggle(@Param('id', ParseIntPipe) id: number) {
-    return this.tasksService.toggle(id);
+  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTaskDto) {
+    return this.tasksService.update(id, dto);
   }
 
   @Delete(':id')
